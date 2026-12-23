@@ -82,6 +82,14 @@ Never trust client data. Validate all incoming headers, params, and request bodi
 - Forward caught controller errors via `next(error)` to a centralized error-handling middleware.
 - Never use `process.exit()` on operational errors.
 
+## Railway: investigating logs and deployments (nexus)
+
+- **Project:** `Riichi Mahjong Telegram Bot`, ID `ca3c35ab-d882-4a8d-8b1b-224c351fcaf5` (workspace `My Workspace`)
+- **Environment:** `nexus`, ID `fdf4f8c0-ce27-45b2-ab5f-9c059f49990c`
+- **Services:** `nexus-backend`, `nexus-telegram-bot`
+
+With the Railway MCP connector, `list-projects` may not show this project, so query it directly by the ID above. Always pass the `nexus` environment ID, because queries default to `production`. In nexus-backend logs, Railway can label a pino warning (`"level": 40` in the line's attributes) as `info`, so don't rely on Railway's level filter alone to find warnings.
+
 ## Agent Behavior Protocols
 
 ### ALWAYS Follow
