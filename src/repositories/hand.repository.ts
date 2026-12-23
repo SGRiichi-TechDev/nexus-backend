@@ -452,6 +452,12 @@ const insertHandWithPlayers = async (
   gameId: number,
   hand: NewHand,
 ): Promise<number> => {
+  if (hand.players.length === 0) {
+    throw new BadRequestError(
+      'No seated player has a result on the latest hand',
+      'json',
+    );
+  }
   const players = sql.join(
     hand.players.map(
       (p, index) =>
@@ -892,20 +898,29 @@ export const handRepository = withDbTiming('hand', {
       // Locked in its own statement: under READ COMMITTED, the read below then
       // takes a fresh snapshot that includes the hand a concurrent request made
       // while this one waited.
-      const locked = await tx
-        .select({ gameId: gameInfo.gameId })
+      const [game] = await tx
+        .select({ completed: gameInfo.completed, deleted: gameInfo.deleted })
         .from(gameInfo)
         .where(eq(gameInfo.gameId, gameId))
         .for('update');
-      if (locked.length === 0) {
+      if (!game) {
         throw new NotFoundError('Game not found', 'json');
+      }
+      if (game.completed) {
+        throw new BadRequestError('Game is already completed', 'json');
+      }
+      if (game.deleted) {
+        throw new BadRequestError('Game has been deleted', 'json');
       }
 
       const state = await loadHandStartState(tx, gameId);
       const next = plan(state);
       if (!next) {
         // `plan` only declines when there is an unfinished hand to return.
-        return { handId: state.latest?.handId as number, created: false };
+        if (!state.latest) {
+          throw new Error(`No hand planned or to return for game ${gameId}`);
+        }
+        return { handId: state.latest.handId, created: false };
       }
       return {
         handId: await insertHandWithPlayers(tx, gameId, next),

@@ -27,15 +27,9 @@ const createGame = async (seatCount = 4): Promise<number> => {
 const startHand = (gameId: number) =>
   client.post(`/api/v1/games/${gameId}/hands?include=session`);
 
-const handCount = async (gameId: number) => {
-  const res = await client.get(`/api/v1/hands/${await latestHandId(gameId)}`);
+const handNum = async (handId: number): Promise<number> => {
+  const res = await client.get(`/api/v1/hands/${handId}`);
   return res.body.handNum as number;
-};
-
-const latestHandId = async (gameId: number): Promise<number> => {
-  const res = await startHand(gameId);
-  expect(res.status).toBe(200);
-  return res.body.handId as number;
 };
 
 describe('POST /games/:id/hands', () => {
@@ -47,6 +41,29 @@ describe('POST /games/:id/hands', () => {
   it('returns 400 for a game with no seated players', async () => {
     const res = await startHand(await createGame(0));
     expect(res.status).toBe(400);
+  });
+
+  it('returns 400 for a deleted game', async () => {
+    const gameId = await createGame();
+    await client.patch(`/api/v1/games/${gameId}`).send({ deleted: true });
+
+    const res = await startHand(gameId);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/deleted/);
+  });
+
+  it('returns 400 for a completed game', async () => {
+    const gameId = await createGame();
+    const handId = (await startHand(gameId)).body.handId as number;
+    await client.post(`/api/v1/hands/${handId}/confirm`);
+    const done = await client.post(`/api/v1/games/${gameId}/complete`);
+    expect(done.status).toBe(200);
+
+    const res = await startHand(gameId);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/completed/);
   });
 
   it('creates East 1, then returns it while it is unfinished', async () => {
@@ -138,7 +155,7 @@ describe('POST /games/:id/hands', () => {
 
     expect(responses.map((r) => r.status).sort()).toEqual([200, 201]);
     expect(responses[0]?.body.handId).toBe(responses[1]?.body.handId);
-    expect(await handCount(gameId)).toBe(1);
+    expect(await handNum(responses[0]?.body.handId)).toBe(1);
   });
 
   it('creates one hand for simultaneous next-hand requests', async () => {
@@ -150,6 +167,6 @@ describe('POST /games/:id/hands', () => {
 
     expect(responses.map((r) => r.status).sort()).toEqual([200, 201]);
     expect(responses[0]?.body.handId).toBe(responses[1]?.body.handId);
-    expect(await handCount(gameId)).toBe(2);
+    expect(await handNum(responses[0]?.body.handId)).toBe(2);
   });
 });

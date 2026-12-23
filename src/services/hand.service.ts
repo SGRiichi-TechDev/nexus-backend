@@ -32,7 +32,7 @@ import {
   type NewHand,
   type StartHandResult,
 } from '#repositories/hand.repository.js';
-import { getNextHand } from '#services/next-hand.js';
+import { type FinishedHand, getNextHand } from '#services/next-hand.js';
 import { referenceService } from '#services/reference.service.js';
 import { computeScoreChanges } from '#services/score-calculation.service.js';
 
@@ -216,6 +216,20 @@ const assertHandExists = async (handId: number): Promise<void> => {
   }
 };
 
+/** The hand after a finished one, given that hand and its dealer's result. */
+const followingHand = (
+  hand: Pick<FinishedHand, 'wind' | 'roundNum' | 'honba' | 'handOutcome'>,
+  dealer: { outcome: IndividualOutcome | null; tenpai: boolean } | null,
+): NextHandDto =>
+  getNextHand({
+    wind: hand.wind,
+    roundNum: hand.roundNum,
+    honba: hand.honba,
+    handOutcome: hand.handOutcome,
+    dealerOutcome: dealer?.outcome ?? null,
+    dealerTenpai: dealer?.tenpai ?? false,
+  });
+
 /** Splits a stored hand into its public details and the hand that follows. */
 const withNextHand = ({
   completed,
@@ -228,15 +242,7 @@ const withNextHand = ({
     return { hand, nextHand: null };
   }
   const dealer = hand.individualResult.find((row) => row.dealer);
-  const nextHand = getNextHand({
-    wind: hand.wind,
-    roundNum: hand.roundNum,
-    honba: hand.honba,
-    handOutcome: hand.handOutcome,
-    dealerOutcome: dealer?.outcome ?? null,
-    dealerTenpai: dealer?.tenpai ?? false,
-  });
-  return { hand, nextHand };
+  return { hand, nextHand: followingHand(hand, dealer ?? null) };
 };
 
 /**
@@ -272,14 +278,7 @@ const planNewHand = ({
   }
 
   const dealer = seats.find((seat) => seat.result?.dealer)?.result;
-  const next = getNextHand({
-    wind: latest.wind,
-    roundNum: latest.roundNum,
-    honba: latest.honba,
-    handOutcome: latest.handOutcome,
-    dealerOutcome: dealer?.outcome ?? null,
-    dealerTenpai: dealer?.tenpai ?? false,
-  });
+  const next = followingHand(latest, dealer ?? null);
   return {
     ...next,
     handNum: latest.handNum + 1,
