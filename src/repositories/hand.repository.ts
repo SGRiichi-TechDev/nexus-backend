@@ -81,6 +81,9 @@ type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export type SavedHandDto = { handId: number; gameId: number };
 
+/** `saved` is false, and nothing is written, when the hand has no winner. */
+export type UpsertHandWinResult = { handId: number; saved: boolean };
+
 /**
  * Applies a hand's score changes as one set-based statement (one round trip):
  *
@@ -1163,9 +1166,9 @@ export const handRepository = withDbTiming('hand', {
   upsertHan: async (
     handId: number,
     han: number,
-  ): Promise<HandMutationResponseDto> => {
+  ): Promise<UpsertHandWinResult> => {
     const start = performance.now();
-    await upsertWinnerHandWin(handId, han, null);
+    const saved = await upsertWinnerHandWin(handId, han, null);
     logger.debug(
       {
         query: 'upsertHan',
@@ -1175,15 +1178,15 @@ export const handRepository = withDbTiming('hand', {
       },
       'hand.upsertHan',
     );
-    return { handId };
+    return { handId, saved };
   },
 
   upsertFu: async (
     handId: number,
     fu: number,
-  ): Promise<HandMutationResponseDto> => {
+  ): Promise<UpsertHandWinResult> => {
     const start = performance.now();
-    await upsertWinnerHandWin(handId, null, fu);
+    const saved = await upsertWinnerHandWin(handId, null, fu);
     logger.debug(
       {
         query: 'upsertFu',
@@ -1193,7 +1196,7 @@ export const handRepository = withDbTiming('hand', {
       },
       'hand.upsertFu',
     );
-    return { handId };
+    return { handId, saved };
   },
 
   findGameIdByHandId: async (handId: number): Promise<number | undefined> => {
@@ -1543,8 +1546,8 @@ const upsertWinnerHandWin = async (
   handId: number,
   han: number | null,
   fu: number | null,
-): Promise<void> => {
-  await db.transaction(async (tx) => {
+): Promise<boolean> =>
+  db.transaction(async (tx) => {
     const winners = await tx
       .select({
         playerId: handPlayerResult.playerId,
@@ -1580,5 +1583,5 @@ const upsertWinnerHandWin = async (
           },
         });
     }
+    return winners.length > 0;
   });
-};
