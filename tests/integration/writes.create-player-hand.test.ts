@@ -62,9 +62,19 @@ describe('write flow: player, game, seats, first and next hand', () => {
     expect(dealersOnFirst).toHaveLength(1);
     expect(dealersOnFirst[0].displayName).toBe(casualName);
 
-    const nextHandRes = await client
-      .post(`/api/v1/hands/${firstHandId}/next`)
-      .send({ wind: 'E', roundNum: 1, honba: 1 });
+    // A draw with a tenpai dealer keeps the round and dealer and adds a honba.
+    await client
+      .post(`/api/v1/hands/${firstHandId}/tenpai/toggle`)
+      .send({ playerId: casualPlayerId });
+    await client
+      .patch(`/api/v1/hands/${firstHandId}/outcome`)
+      .send({ outcome: 'Draw' });
+    const confirmRes = await client.post(
+      `/api/v1/hands/${firstHandId}/confirm`,
+    );
+    expect(confirmRes.status).toBe(200);
+
+    const nextHandRes = await client.post(`/api/v1/games/${gameId}/hands`);
     expect(nextHandRes.status).toBe(201);
     const nextHandId = nextHandRes.body.handId as number;
 

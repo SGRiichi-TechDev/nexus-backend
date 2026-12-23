@@ -6,7 +6,6 @@ import type {
   FinalScoreDto,
   HandCountDto,
   HandIdDto,
-  LastHandForNextDto,
   ModeIdDto,
   ModeNameDto,
   PenaltyDto,
@@ -252,15 +251,6 @@ export const gameService = {
       'Resolved last completed hand',
     );
     return hand;
-  },
-
-  getLastHandForNext: async (
-    gameId: number,
-  ): Promise<LastHandForNextDto | null> => {
-    await assertGameExists(gameId);
-    const hand = await gameRepository.findLastHandForNextInsert(gameId);
-    logger.debug({ gameId, found: !!hand }, 'Resolved last hand for next');
-    return hand ?? null;
   },
 
   getPlayerTelegramIds: async (gameId: number): Promise<number[]> => {

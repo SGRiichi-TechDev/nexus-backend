@@ -13,7 +13,6 @@ import { db } from '#db/index.js';
 import type {
   FinalScoreDto,
   HandIdDto,
-  LastHandForNextDto,
   PenaltyDto,
   PlayerInfo,
   RulesetInfoSelect,
@@ -334,43 +333,6 @@ export const gameRepository = withDbTiming('game', {
         durationMs: Math.round(performance.now() - start),
       },
       'game.findLastCompletedHandId',
-    );
-    return result[0];
-  },
-
-  findLastHandForNextInsert: async (
-    gameId: number,
-  ): Promise<LastHandForNextDto | undefined> => {
-    const start = performance.now();
-    const result = await db
-      .select({
-        handId: handInfo.handId,
-        wind: handInfo.wind,
-        roundNum: handInfo.roundNum,
-        honba: handInfo.honba,
-        handOutcome: handInfo.handOutcome,
-        dealerOutcome: handPlayerResult.outcome,
-        tenpai: handPlayerResult.tenpai,
-      })
-      .from(handInfo)
-      .innerJoin(
-        handPlayerResult,
-        and(
-          eq(handInfo.handId, handPlayerResult.handId),
-          eq(handPlayerResult.dealer, true),
-        ),
-      )
-      .where(and(eq(handInfo.gameId, gameId), eq(handInfo.completed, true)))
-      .orderBy(desc(handInfo.handId))
-      .limit(1);
-    logger.debug(
-      {
-        query: 'findLastHandForNextInsert',
-        gameId,
-        rowCount: result.length,
-        durationMs: Math.round(performance.now() - start),
-      },
-      'game.findLastHandForNextInsert',
     );
     return result[0];
   },

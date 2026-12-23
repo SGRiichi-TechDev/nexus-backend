@@ -109,16 +109,6 @@ const gameController = {
     res.json(hand);
   },
 
-  async getLastHandForNext(req: Request, res: Response) {
-    const gameId = Number(req.params.id);
-    const hand = await gameService.getLastHandForNext(gameId);
-    if (hand === null) {
-      res.sendStatus(204);
-      return;
-    }
-    res.json(hand);
-  },
-
   async getPlayerTelegramIds(req: Request, res: Response) {
     const gameId = Number(req.params.id);
     const ids = await gameService.getPlayerTelegramIds(gameId);

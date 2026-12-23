@@ -97,7 +97,7 @@ Add dev deps: `supertest`, `@types/supertest`.
 | `games.ruleset.test.ts` | `GET /api/v1/games/:id/ruleset` | 200 populated; 204 empty draft; 404 missing game |
 | `games.final-score.test.ts` | `GET /api/v1/games/:id/final-score` | 200 populated; 204 empty draft; 204 ruleset-only; 404 missing game |
 | `writes.start-hand.test.ts` | `POST /games/:id/hands` | 201 first and next hand; 200 while unfinished; 400 no seats; 404; simultaneous requests create one hand; `nextHand` on details and save |
-| `games.optional-reads.test.ts` | last-completed / last-for-next / venue-mode / players / modes | 204 or `[]` on empty draft |
+| `games.optional-reads.test.ts` | last-completed / venue-mode / players / modes | 204 or `[]` on empty draft |
 
 Each file uses `api(createApp())` so requests include `x-api-key`.
 

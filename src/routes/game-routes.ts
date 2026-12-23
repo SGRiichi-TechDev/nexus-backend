@@ -21,7 +21,6 @@ router.get('/:id/final-score', gameController.getFinalScore);
 router.get('/:id/penalties', gameController.getPenalties);
 router.get('/:id/hands/count', gameController.getHandCount);
 router.get('/:id/hands/last-completed', gameController.getLastCompletedHand);
-router.get('/:id/hands/last-for-next', gameController.getLastHandForNext);
 router.delete('/:id/hands/latest', gameController.deleteLatestHand);
 router.get('/:id/player-telegram-ids', gameController.getPlayerTelegramIds);
 router.get('/:id/venue-mode', gameController.getVenueMode);

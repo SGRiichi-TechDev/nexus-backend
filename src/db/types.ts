@@ -138,16 +138,6 @@ export type HandIdDto = {
   handId: number;
 };
 
-export type LastHandForNextDto = {
-  handId: number;
-  wind: Wind;
-  roundNum: number;
-  honba: number;
-  handOutcome: InferSelectModel<typeof handInfo>['handOutcome'];
-  dealerOutcome: IndividualOutcome | null;
-  tenpai: boolean;
-};
-
 export type VenueModeDto = {
   venue: string;
   mode: string;
@@ -292,12 +282,6 @@ export type SeatPlayerResponseDto = {
   gameId: number;
   startingSeat: number;
   playerId: number;
-};
-
-export type CreateNextHandDto = {
-  wind: Wind;
-  roundNum: number;
-  honba: number;
 };
 
 export type PlayerIdListDto = {

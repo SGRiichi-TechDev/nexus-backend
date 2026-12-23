@@ -6,14 +6,12 @@ import {
   getColumns,
   inArray,
   isNotNull,
-  max,
   notInArray,
   sql,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '#db/index.js';
 import type {
-  HandIdDto,
   HandMutationResponseDto,
   HandRecord,
   HandWinCreateResponseDto,
@@ -77,22 +75,6 @@ const computeHandPot = async (tx: DbOrTx, handId: number): Promise<number> => {
   const deposited = Number(aggRow[0]?.deposited ?? 0);
   const collected = Number(aggRow[0]?.collected ?? 0);
   return start + deposited - collected;
-};
-
-const allocateNextHandId = async (tx: DbOrTx): Promise<number> => {
-  const result = await tx
-    .select({ maxHandId: max(handInfo.handId) })
-    .from(handInfo);
-  return (result[0]?.maxHandId ?? 0) + 1;
-};
-
-const allocateNextHandPlayerResultIdBase = async (
-  tx: DbOrTx,
-): Promise<number> => {
-  const result = await tx
-    .select({ maxId: max(handPlayerResult.handPlayerResultId) })
-    .from(handPlayerResult);
-  return result[0]?.maxId ?? 0;
 };
 
 type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -935,87 +917,6 @@ export const handRepository = withDbTiming('hand', {
         durationMs: Math.round(performance.now() - start),
       },
       'hand.startHand',
-    );
-    return result;
-  },
-
-  insertNextHand: async (
-    previousHandId: number,
-    wind: Wind,
-    roundNum: number,
-    honba: number,
-  ): Promise<HandIdDto> => {
-    const start = performance.now();
-    const result = await db.transaction(async (tx) => {
-      const previous = await tx
-        .select()
-        .from(handInfo)
-        .where(eq(handInfo.handId, previousHandId))
-        .limit(1);
-      const prev = previous[0];
-      if (!prev) {
-        throw new Error(`Previous hand ${previousHandId} not found`);
-      }
-
-      const handId = await allocateNextHandId(tx);
-      const baseId = await allocateNextHandPlayerResultIdBase(tx);
-
-      await tx.insert(handInfo).values({
-        handId,
-        gameId: prev.gameId,
-        handNum: prev.handNum + 1,
-        wind,
-        roundNum,
-        honba,
-        riichiPotStart: await computeHandPot(tx, previousHandId),
-      });
-
-      const seats = await tx
-        .select({
-          startingSeat: gameResult.startingSeat,
-          playerId: gameResult.playerId,
-          endScore: handPlayerResult.endScore,
-        })
-        .from(gameResult)
-        .innerJoin(
-          handPlayerResult,
-          and(
-            eq(handPlayerResult.gameInfo, gameResult.gameId),
-            eq(handPlayerResult.playerId, gameResult.playerId),
-            eq(handPlayerResult.handId, previousHandId),
-          ),
-        )
-        .where(eq(gameResult.gameId, prev.gameId))
-        .orderBy(asc(gameResult.startingSeat));
-
-      if (seats.length > 0) {
-        await tx.insert(handPlayerResult).values(
-          seats.map((seat, index) => ({
-            handPlayerResultId: baseId + index + 1,
-            gameInfo: prev.gameId,
-            handId,
-            playerId: seat.playerId as number,
-            dealer: seat.startingSeat === roundNum,
-            startScore: seat.endScore as number,
-            scoreChange: 0,
-            submittedRow: false,
-          })),
-        );
-      }
-
-      return { handId };
-    });
-    logger.debug(
-      {
-        query: 'insertNextHand',
-        previousHandId,
-        handId: result.handId,
-        wind,
-        roundNum,
-        honba,
-        durationMs: Math.round(performance.now() - start),
-      },
-      'hand.insertNextHand',
     );
     return result;
   },
