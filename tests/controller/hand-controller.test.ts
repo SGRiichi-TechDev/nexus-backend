@@ -324,7 +324,7 @@ describe('handController ?include on han/fu', () => {
     return res;
   };
 
-  it.each(['session,hand', ['session', 'hand']])(
+  it.each(['session,hand', 'session, hand', ['session', 'hand']])(
     'setHan adds the session and hand for include=%s',
     async (include) => {
       const res = await call('setHan', include);

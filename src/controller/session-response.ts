@@ -3,7 +3,13 @@ import type { HandDetailsDto, SessionGameDto } from '#db/types.js';
 
 /** Values of `?include=`, given comma-separated or as repeated parameters. */
 const parseInclude = (req: Request): Set<string> =>
-  new Set([req.query?.include ?? []].flat().join(',').split(','));
+  new Set(
+    [req.query?.include ?? []]
+      .flat()
+      .join(',')
+      .split(',')
+      .map((name) => name.trim()),
+  );
 
 type Loaders = {
   session?: () => Promise<SessionGameDto | null>;
