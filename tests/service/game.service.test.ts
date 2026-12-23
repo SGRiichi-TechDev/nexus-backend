@@ -9,7 +9,6 @@ import { gameService } from '#services/game.service.js';
 
 vi.mock('#repositories/hand.repository.js', () => ({
   handRepository: {
-    insertFirstHand: vi.fn(),
     deleteLatestForGame: vi.fn(),
   },
 }));
@@ -21,7 +20,6 @@ vi.mock('#repositories/game.repository.js', () => ({
     insertGameResult: vi.fn(),
     updateGameFields: vi.fn(),
     existsById: vi.fn(),
-    findFirstResultByGameId: vi.fn(),
     findPlayersOrderedBySeat: vi.fn(),
     findRulesetByGameId: vi.fn(),
     findFinalScoreByGameId: vi.fn(),
@@ -71,38 +69,6 @@ const mockedPlayerRepo = vi.mocked(playerRepository);
 beforeEach(() => {
   vi.clearAllMocks();
   mockedRepo.existsById.mockResolvedValue(true);
-});
-
-describe('gameService.createFirstHand', () => {
-  it('throws NotFoundError when game does not exist', async () => {
-    mockedRepo.existsById.mockResolvedValue(false);
-
-    await expect(gameService.createFirstHand(1)).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
-    expect(mockedHandRepo.insertFirstHand).not.toHaveBeenCalled();
-  });
-
-  it('throws BadRequestError when game has no seated players', async () => {
-    mockedRepo.findFirstResultByGameId.mockResolvedValue(undefined);
-
-    await expect(gameService.createFirstHand(1)).rejects.toBeInstanceOf(
-      BadRequestError,
-    );
-    expect(mockedHandRepo.insertFirstHand).not.toHaveBeenCalled();
-  });
-
-  it('returns handId when seats exist', async () => {
-    mockedRepo.findFirstResultByGameId.mockResolvedValue({
-      gameId: 1,
-    } as never);
-    mockedHandRepo.insertFirstHand.mockResolvedValue({ handId: 42 });
-
-    await expect(gameService.createFirstHand(1)).resolves.toEqual({
-      handId: 42,
-    });
-    expect(mockedHandRepo.insertFirstHand).toHaveBeenCalledWith(1);
-  });
 });
 
 describe('gameService.addGamePlayer', () => {

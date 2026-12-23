@@ -156,17 +156,6 @@ export const gameService = {
     return { gameId, startingSeat, playerId };
   },
 
-  createFirstHand: async (gameId: number): Promise<HandIdDto> => {
-    await assertGameExists(gameId);
-    const seated = await gameRepository.findFirstResultByGameId(gameId);
-    if (seated === undefined) {
-      throw new BadRequestError('Game has no seated players', 'json');
-    }
-    const result = await handRepository.insertFirstHand(gameId);
-    logger.debug({ gameId, handId: result.handId }, 'Created first hand');
-    return result;
-  },
-
   createDraftGame: async (
     telegramId: number,
   ): Promise<CreateGameResponseDto> => {

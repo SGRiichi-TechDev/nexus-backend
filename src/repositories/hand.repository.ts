@@ -13,9 +13,9 @@ import {
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '#db/index.js';
 import type {
-  HandDetailsDto,
   HandIdDto,
   HandMutationResponseDto,
+  HandRecord,
   HandWinCreateResponseDto,
   IndividualOutcome,
   MultipleRonStatusDto,
@@ -333,6 +333,170 @@ export const loadScoreCalcInput = async (
   };
 };
 
+/** What starting a hand needs to know about a game. */
+export type HandStartState = {
+  initialValue: number | null;
+  latest: {
+    handId: number;
+    handNum: number;
+    wind: Wind;
+    roundNum: number;
+    honba: number;
+    handOutcome: (typeof handInfo.$inferSelect)['handOutcome'];
+    completed: boolean;
+    /** Riichi sticks left on the table after this hand. */
+    riichiPot: number;
+  } | null;
+  /** Seated players in seat order, with their result on the latest hand. */
+  seats: Array<{
+    startingSeat: number;
+    playerId: number;
+    result: {
+      dealer: boolean;
+      outcome: IndividualOutcome | null;
+      tenpai: boolean;
+      endScore: number;
+    } | null;
+  }>;
+};
+
+export type NewHand = {
+  handNum: number;
+  wind: Wind;
+  roundNum: number;
+  honba: number;
+  riichiPotStart: number;
+  players: Array<{ playerId: number; dealer: boolean; startScore: number }>;
+};
+
+export type StartHandResult = { handId: number; created: boolean };
+
+/** Reads the whole of a game's hand-start state in one statement. */
+const loadHandStartState = async (
+  tx: DbTx,
+  gameId: number,
+): Promise<HandStartState> => {
+  const rows = await tx.execute<Record<string, unknown>>(sql`
+    with latest as (
+      select
+        h.*,
+        h.riichi_pot_start + coalesce((
+          select sum(d.riichi_deposited) - sum(d.riichi_collected)
+          from hand_player_result d
+          where d.hand_id = h.hand_id
+        ), 0) as riichi_pot
+      from hand_info h
+      where h.game_id = ${gameId}
+      order by h.hand_id desc
+      limit 1
+    )
+    select
+      r.initial_value,
+      l.hand_id, l.hand_num, l.wind, l.round_num, l.honba, l.hand_outcome,
+      l.completed, l.riichi_pot,
+      gr.starting_seat, gr.player_id,
+      p.dealer, p.outcome, p.tenpai, p.end_score
+    from game_info g
+    left join ruleset_info r on r.ruleset_id = g.ruleset_id
+    left join latest l on true
+    left join game_result gr on gr.game_id = g.game_id
+    left join hand_player_result p
+      on p.hand_id = l.hand_id and p.player_id = gr.player_id
+    where g.game_id = ${gameId}
+    order by gr.starting_seat
+  `);
+
+  const first = rows[0];
+  return {
+    initialValue:
+      first?.initial_value == null ? null : Number(first.initial_value),
+    latest:
+      first?.hand_id == null
+        ? null
+        : {
+            handId: Number(first.hand_id),
+            handNum: Number(first.hand_num),
+            wind: first.wind as Wind,
+            roundNum: Number(first.round_num),
+            honba: Number(first.honba),
+            handOutcome: first.hand_outcome as NonNullable<
+              HandStartState['latest']
+            >['handOutcome'],
+            completed: Boolean(first.completed),
+            riichiPot: Number(first.riichi_pot),
+          },
+    seats: rows
+      .filter((row) => row.player_id != null)
+      .map((row) => ({
+        startingSeat: Number(row.starting_seat),
+        playerId: Number(row.player_id),
+        result:
+          row.dealer == null
+            ? null
+            : {
+                dealer: Boolean(row.dealer),
+                outcome: row.outcome as IndividualOutcome | null,
+                tenpai: Boolean(row.tenpai),
+                endScore: Number(row.end_score),
+              },
+      })),
+  };
+};
+
+/**
+ * Inserts a hand and its player rows as one statement (one round trip) and
+ * returns the new hand id.
+ */
+const insertHandWithPlayers = async (
+  tx: DbTx,
+  gameId: number,
+  hand: NewHand,
+): Promise<number> => {
+  const players = sql.join(
+    hand.players.map(
+      (p, index) =>
+        sql`(${index + 1}::bigint, ${p.playerId}::integer, ${p.dealer}::boolean, ${p.startScore}::integer)`,
+    ),
+    sql`, `,
+  );
+  const game = sql`${gameId}::bigint`;
+
+  const rows = await tx.execute<{ hand_id: string }>(sql`
+    with new_hand as (
+      insert into hand_info (
+        hand_id, game_id, hand_num, wind, round_num, honba, riichi_pot_start
+      )
+      select
+        coalesce(max(hand_id), 0) + 1,
+        ${game},
+        ${hand.handNum}::integer,
+        ${hand.wind}::wind_enum,
+        ${hand.roundNum}::integer,
+        ${hand.honba}::integer,
+        ${hand.riichiPotStart}::integer
+      from hand_info
+      returning hand_id
+    ),
+    players (n, player_id, dealer, start_score) as (
+      values ${players}
+    ),
+    inserted as (
+      insert into hand_player_result (
+        hand_player_result_id, game_info, hand_id, player_id, dealer,
+        start_score, score_change, submitted_row
+      )
+      select
+        (select coalesce(max(hand_player_result_id), 0)
+          from hand_player_result) + p.n,
+        ${game}, h.hand_id, p.player_id, p.dealer, p.start_score, 0, false
+      from players p cross join new_hand h
+    )
+    select hand_id from new_hand
+  `);
+
+  return Number(rows[0]?.hand_id);
+};
+
 export type HandPlayerFlag = 'riichi' | 'tenpai' | 'chombo';
 
 export type ToggleFlagResult = {
@@ -494,9 +658,7 @@ export const handRepository = withDbTiming('hand', {
     return result;
   },
 
-  findHandDetails: async (
-    handId: number,
-  ): Promise<HandDetailsDto | undefined> => {
+  findHandDetails: async (handId: number): Promise<HandRecord | undefined> => {
     const start = performance.now();
     const handRow = await db
       .select()
@@ -577,6 +739,7 @@ export const handRepository = withDbTiming('hand', {
       roundNum: hand.roundNum,
       honba: hand.honba,
       handOutcome: hand.handOutcome,
+      completed: hand.completed,
       riichiDeposits,
       han: primaryWin?.han ?? null,
       fu: primaryWin?.fu ?? null,
@@ -714,63 +877,49 @@ export const handRepository = withDbTiming('hand', {
     }));
   },
 
-  insertFirstHand: async (gameId: number): Promise<HandIdDto> => {
+  /**
+   * Starts a game's next hand in one transaction: locks the game row, reads the
+   * seats and the latest hand, then inserts whatever `plan` returns in a single
+   * statement. When `plan` returns null nothing is created and the latest hand
+   * is returned.
+   */
+  startHand: async (
+    gameId: number,
+    plan: (state: HandStartState) => NewHand | null,
+  ): Promise<StartHandResult> => {
     const start = performance.now();
     const result = await db.transaction(async (tx) => {
-      const handId = await allocateNextHandId(tx);
-      const baseId = await allocateNextHandPlayerResultIdBase(tx);
-      const roundNum = 1;
-
-      const rulesetRow = await tx
-        .select({ initialValue: rulesetInfo.initialValue })
+      // Locked in its own statement: under READ COMMITTED, the read below then
+      // takes a fresh snapshot that includes the hand a concurrent request made
+      // while this one waited.
+      const locked = await tx
+        .select({ gameId: gameInfo.gameId })
         .from(gameInfo)
-        .leftJoin(rulesetInfo, eq(gameInfo.rulesetId, rulesetInfo.rulesetId))
         .where(eq(gameInfo.gameId, gameId))
-        .limit(1);
-      const startScore = rulesetRow[0]?.initialValue ?? 250;
-
-      const seats = await tx
-        .select({
-          startingSeat: gameResult.startingSeat,
-          playerId: gameResult.playerId,
-        })
-        .from(gameResult)
-        .where(eq(gameResult.gameId, gameId))
-        .orderBy(asc(gameResult.startingSeat));
-
-      await tx.insert(handInfo).values({
-        handId,
-        gameId,
-        handNum: 1,
-        wind: 'E',
-        roundNum,
-      });
-
-      if (seats.length > 0) {
-        await tx.insert(handPlayerResult).values(
-          seats.map((seat, index) => ({
-            handPlayerResultId: baseId + index + 1,
-            gameInfo: gameId,
-            handId,
-            playerId: seat.playerId as number,
-            dealer: seat.startingSeat === roundNum,
-            startScore,
-            scoreChange: 0,
-            submittedRow: false,
-          })),
-        );
+        .for('update');
+      if (locked.length === 0) {
+        throw new NotFoundError('Game not found', 'json');
       }
 
-      return { handId };
+      const state = await loadHandStartState(tx, gameId);
+      const next = plan(state);
+      if (!next) {
+        // `plan` only declines when there is an unfinished hand to return.
+        return { handId: state.latest?.handId as number, created: false };
+      }
+      return {
+        handId: await insertHandWithPlayers(tx, gameId, next),
+        created: true,
+      };
     });
     logger.debug(
       {
-        query: 'insertFirstHand',
+        query: 'startHand',
         gameId,
-        handId: result.handId,
+        ...result,
         durationMs: Math.round(performance.now() - start),
       },
-      'hand.insertFirstHand',
+      'hand.startHand',
     );
     return result;
   },

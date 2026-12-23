@@ -4,6 +4,7 @@ import gameController from '#controller/game-controller.js';
 import type { playerStatusEnum } from '#drizzle/schema.js';
 import { NotFoundError } from '#errors/app-error.js';
 import { gameService } from '#services/game.service.js';
+import { handService } from '#services/hand.service.js';
 import { sessionService } from '#services/session.service.js';
 
 type Status = (typeof playerStatusEnum.enumValues)[number];
@@ -12,7 +13,6 @@ vi.mock('#services/game.service.js', () => ({
   gameService: {
     createDraftGame: vi.fn(),
     addGamePlayer: vi.fn(),
-    createFirstHand: vi.fn(),
     updateGame: vi.fn(),
     updateRuleset: vi.fn(),
     applyNamedRuleset: vi.fn(),
@@ -31,12 +31,17 @@ vi.mock('#services/game.service.js', () => ({
   },
 }));
 
+vi.mock('#services/hand.service.js', () => ({
+  handService: { startHand: vi.fn() },
+}));
+
 vi.mock('#services/session.service.js', () => ({
   sessionService: { getByGameId: vi.fn(), getByHandId: vi.fn() },
 }));
 
 const mockedService = vi.mocked(gameService);
 const mockedSession = vi.mocked(sessionService);
+const mockedHandService = vi.mocked(handService);
 
 const mockResponse = () => {
   const res = {} as Response;
@@ -65,19 +70,25 @@ describe('createGame', () => {
   });
 });
 
-describe('createFirstHand', () => {
-  it('returns 201 with handId', async () => {
-    mockedService.createFirstHand.mockResolvedValue({ handId: 55 });
+describe('startHand', () => {
+  it.each([
+    { created: true, status: 201 },
+    { created: false, status: 200 },
+  ])(
+    'returns $status when created is $created',
+    async ({ created, status }) => {
+      mockedHandService.startHand.mockResolvedValue({ handId: 55, created });
 
-    const req = { params: { id: '7' }, body: {} } as unknown as Request;
-    const res = mockResponse();
+      const req = { params: { id: '7' }, body: {} } as unknown as Request;
+      const res = mockResponse();
 
-    await gameController.createFirstHand(req, res);
+      await gameController.startHand(req, res);
 
-    expect(mockedService.createFirstHand).toHaveBeenCalledWith(7);
-    expect(res.status).toHaveBeenCalledWith(201);
-    expect(res.json).toHaveBeenCalledWith({ handId: 55 });
-  });
+      expect(mockedHandService.startHand).toHaveBeenCalledWith(7);
+      expect(res.status).toHaveBeenCalledWith(status);
+      expect(res.json).toHaveBeenCalledWith({ handId: 55 });
+    },
+  );
 });
 
 describe('addGamePlayer', () => {

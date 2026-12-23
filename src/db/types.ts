@@ -98,6 +98,19 @@ export type HandDetailsDto = {
   handValue: number | null;
   wins: HandWinSummary[];
   individualResult: HandPlayerResultDto[];
+  /** The hand that would follow this one; null while this one is unfinished. */
+  nextHand: NextHandDto | null;
+};
+
+export type NextHandDto = {
+  wind: Wind;
+  roundNum: number;
+  honba: number;
+};
+
+/** A hand as read from the database, before the next hand is derived. */
+export type HandRecord = Omit<HandDetailsDto, 'nextHand'> & {
+  completed: boolean;
 };
 
 export type FinalScorePlayerDto = {
@@ -347,7 +360,7 @@ export type HandWinCreateResponseDto = {
 export type SaveHandResponseDto = {
   handId: number;
   /** Summary of the hand that was just saved. */
-  hand: HandDetailsDto;
-  /** Everything needed to create the next hand; null if none can be derived. */
-  lastForNext: LastHandForNextDto | null;
+  hand: Omit<HandDetailsDto, 'nextHand'>;
+  /** The hand that would follow the saved one. */
+  nextHand: NextHandDto | null;
 };
