@@ -1,5 +1,8 @@
 import type { Request, Response } from 'express';
-import { sendWithSession } from '#controller/session-response.js';
+import {
+  sendWithIncludes,
+  sendWithSession,
+} from '#controller/session-response.js';
 import { handService } from '#services/hand.service.js';
 import { sessionService } from '#services/session.service.js';
 
@@ -118,16 +121,19 @@ const handController = {
     const handId = Number(req.params.id);
     const han = Number(req.body?.han);
     const result = await handService.setHan(handId, han);
-    await sendWithSession(req, res, 200, result, () =>
-      sessionService.getByHandId(handId),
-    );
+    await sendWithIncludes(req, res, 200, result, {
+      session: () => sessionService.getByHandId(handId),
+      hand: () => handService.getHandDetails(handId),
+    });
   },
 
   async setFu(req: Request, res: Response) {
     const handId = Number(req.params.id);
     const fu = Number(req.body?.fu);
     const result = await handService.setFu(handId, fu);
-    res.status(200).json(result);
+    await sendWithIncludes(req, res, 200, result, {
+      hand: () => handService.getHandDetails(handId),
+    });
   },
 
   async replaceTenpai(req: Request, res: Response) {

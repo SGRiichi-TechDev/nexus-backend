@@ -667,7 +667,8 @@ export const handRepository = withDbTiming('hand', {
       return undefined;
     }
 
-    const [wins, individualResult] = await Promise.all([
+    // Two round trips in all: the hand above, then everything else at once.
+    const [wins, individualResult, riichiDeposits] = await Promise.all([
       db
         .select({
           handWinId: handWin.handWinId,
@@ -705,11 +706,11 @@ export const handRepository = withDbTiming('hand', {
         )
         .where(eq(handPlayerResult.handId, handId))
         .orderBy(asc(gameResult.startingSeat)),
+      computeHandPot(db, handId),
     ]);
 
     const primaryWin = wins[0];
     const hand = handRow[0];
-    const riichiDeposits = await computeHandPot(db, handId);
 
     logger.debug(
       {
