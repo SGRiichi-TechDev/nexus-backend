@@ -303,3 +303,44 @@ describe('handController flag toggles', () => {
     },
   );
 });
+
+describe('handController ?include on han/fu', () => {
+  const session = { gameId: 1 };
+  const hand = { han: 3 };
+
+  const call = async (action: 'setHan' | 'setFu', include: unknown) => {
+    mockedService[action].mockResolvedValue({ handId: 10 });
+    mockedService.getHandDetails.mockResolvedValue(hand as never);
+    mockedSession.getByHandId.mockResolvedValue(session as never);
+    const res = mockResponse();
+    await handController[action](
+      {
+        params: { id: '10' },
+        body: { han: 3, fu: 30 },
+        query: { include },
+      } as unknown as Request,
+      res,
+    );
+    return res;
+  };
+
+  it.each(['session,hand', ['session', 'hand']])(
+    'setHan adds the session and hand for include=%s',
+    async (include) => {
+      const res = await call('setHan', include);
+      expect(res.json).toHaveBeenCalledWith({ handId: 10, session, hand });
+    },
+  );
+
+  it('setHan reads only what was asked for', async () => {
+    const res = await call('setHan', 'session');
+    expect(res.json).toHaveBeenCalledWith({ handId: 10, session });
+    expect(mockedService.getHandDetails).not.toHaveBeenCalled();
+  });
+
+  it('setFu adds the hand, and has no session to add', async () => {
+    const res = await call('setFu', 'session,hand');
+    expect(res.json).toHaveBeenCalledWith({ handId: 10, hand });
+    expect(mockedSession.getByHandId).not.toHaveBeenCalled();
+  });
+});

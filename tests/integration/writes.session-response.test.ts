@@ -60,6 +60,29 @@ describe('write endpoints with ?include=session', () => {
     expect(outcome.body.session.gameId).toBe(gameId);
     expect(outcome.body.session.handOutcome).toBe('Draw');
 
+    // han/fu can also return the hand, in the same shape as GET /hands/:id.
+    const handPath = `/api/v1/hands/${hand.body.handId}`;
+    const winner = await client
+      .patch(`${handPath}/players/${FIXTURES.players[0].playerId}`)
+      .send({ outcome: 'Tsumo' });
+    expect(winner.status).toBe(200);
+
+    const han = await client
+      .patch(`${handPath}/han`)
+      .query({ include: 'session,hand' })
+      .send({ han: 3 });
+    expect(han.status).toBe(200);
+    expect(han.body.session.han).toBe(3);
+    expect(han.body.hand.han).toBe(3);
+
+    const fu = await client
+      .patch(`${handPath}/fu`)
+      .query({ include: 'hand' })
+      .send({ fu: 30 });
+    expect(fu.status).toBe(200);
+    const read = await client.get(handPath);
+    expect(fu.body).toEqual({ handId: hand.body.handId, hand: read.body });
+
     const removed = await client
       .patch(`/api/v1/games/${gameId}`)
       .query({ include: 'session' })
