@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestError, NotFoundError } from '#errors/app-error.js';
-import { handRepository } from '#repositories/hand.repository.js';
+import {
+  type HandStartState,
+  handRepository,
+} from '#repositories/hand.repository.js';
 
 vi.mock('#repositories/hand.repository.js', () => ({
   handRepository: {
@@ -32,6 +35,7 @@ vi.mock('#repositories/hand.repository.js', () => ({
     confirmHand: vi.fn(),
     insertHandWin: vi.fn(),
     saveHand: vi.fn(),
+    startHand: vi.fn(),
   },
 }));
 
@@ -42,7 +46,6 @@ vi.mock('#services/reference.service.js', () => ({
 vi.mock('#repositories/game.repository.js', () => ({
   gameRepository: {
     findRulesetByGameId: vi.fn(),
-    findLastHandForNextInsert: vi.fn(),
   },
 }));
 
@@ -440,30 +443,154 @@ describe('computeChomboScoreByPlayer', () => {
   });
 });
 
-describe('handService.saveHand', () => {
-  it('saves in one repository call and returns the summary plus next-hand data', async () => {
+const storedHand = (completed: boolean) =>
+  ({
+    handNum: 1,
+    wind: 'E',
+    roundNum: 1,
+    honba: 0,
+    handOutcome: 'Ron',
+    completed,
+    individualResult: [{ dealer: true, outcome: 'Ron', tenpai: false }],
+  }) as never;
+
+describe('handService next hand on reads', () => {
+  it('getHandDetails derives nextHand for a finished hand', async () => {
+    mockedRepo.findHandDetails.mockResolvedValue(storedHand(true));
+
+    const result = await handService.getHandDetails(7);
+
+    expect(result.nextHand).toEqual({ wind: 'E', roundNum: 1, honba: 1 });
+    expect(result).not.toHaveProperty('completed');
+  });
+
+  it('getHandDetails returns a null nextHand for an unfinished hand', async () => {
+    mockedRepo.findHandDetails.mockResolvedValue(storedHand(false));
+
+    const result = await handService.getHandDetails(7);
+
+    expect(result.nextHand).toBeNull();
+  });
+
+  it('saveHand returns the summary and nextHand', async () => {
     const { referenceService } = await import('#services/reference.service.js');
     vi.mocked(referenceService.getScoreLookupCached).mockResolvedValue([]);
     mockedRepo.saveHand.mockResolvedValue({ handId: 7, gameId: 3 });
-    const hand = { handNum: 1 } as never;
-    mockedRepo.findHandDetails.mockResolvedValue(hand);
-    const next = { handId: 7, honba: 1 } as never;
-    mockedGameRepo.findLastHandForNextInsert.mockResolvedValue(next);
+    mockedRepo.findHandDetails.mockResolvedValue(storedHand(true));
 
     const result = await handService.saveHand(7);
 
-    expect(result).toEqual({ handId: 7, hand, lastForNext: next });
+    expect(result.nextHand).toEqual({ wind: 'E', roundNum: 1, honba: 1 });
+    expect(result.hand).not.toHaveProperty('completed');
+    expect(result).not.toHaveProperty('lastForNext');
     expect(mockedRepo.saveHand).toHaveBeenCalledTimes(1);
-    expect(mockedGameRepo.findLastHandForNextInsert).toHaveBeenCalledWith(3);
   });
 
-  it('throws NotFoundError when the hand summary cannot be loaded', async () => {
+  it('saveHand throws NotFoundError when the summary cannot be loaded', async () => {
     const { referenceService } = await import('#services/reference.service.js');
     vi.mocked(referenceService.getScoreLookupCached).mockResolvedValue([]);
     mockedRepo.saveHand.mockResolvedValue({ handId: 7, gameId: 3 });
     mockedRepo.findHandDetails.mockResolvedValue(undefined);
-    mockedGameRepo.findLastHandForNextInsert.mockResolvedValue(undefined);
     await expect(handService.saveHand(7)).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe('handService.startHand', () => {
+  const planFor = async (state: HandStartState) => {
+    mockedRepo.startHand.mockResolvedValue({ handId: 1, created: true });
+    await handService.startHand(3);
+    const plan = mockedRepo.startHand.mock.calls[0]?.[1];
+    return () => plan?.(state);
+  };
+
+  const seats = (withResults: boolean): HandStartState['seats'] =>
+    [1, 2, 3, 4].map((seat) => ({
+      startingSeat: seat,
+      playerId: seat * 10,
+      result: withResults
+        ? {
+            dealer: seat === 1,
+            outcome: seat === 2 ? 'Ron' : null,
+            tenpai: false,
+            endScore: 200 + seat,
+          }
+        : null,
+    }));
+
+  const latest = (completed: boolean): HandStartState['latest'] => ({
+    handId: 5,
+    handNum: 4,
+    wind: 'E',
+    roundNum: 1,
+    honba: 2,
+    handOutcome: 'Ron',
+    completed,
+    riichiPot: 3,
+  });
+
+  it('plans East 1 from the ruleset value when there are no hands', async () => {
+    const plan = await planFor({
+      initialValue: 300,
+      latest: null,
+      seats: seats(false),
+    });
+
+    expect(plan()).toMatchObject({
+      handNum: 1,
+      wind: 'E',
+      roundNum: 1,
+      honba: 0,
+      riichiPotStart: 0,
+    });
+    expect(plan()?.players[0]).toEqual({
+      playerId: 10,
+      dealer: true,
+      startScore: 300,
+    });
+  });
+
+  it('carries scores, pot and dealer into the next hand', async () => {
+    const plan = await planFor({
+      initialValue: 250,
+      latest: latest(true),
+      seats: seats(true),
+    });
+
+    expect(plan()).toMatchObject({
+      handNum: 5,
+      roundNum: 2,
+      honba: 0,
+      riichiPotStart: 3,
+    });
+    expect(plan()?.players.map((p) => p.dealer)).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(plan()?.players.map((p) => p.startScore)).toEqual([
+      201, 202, 203, 204,
+    ]);
+  });
+
+  it('plans nothing while the latest hand is unfinished', async () => {
+    const plan = await planFor({
+      initialValue: 250,
+      latest: latest(false),
+      seats: seats(true),
+    });
+
+    expect(plan()).toBeNull();
+  });
+
+  it('rejects a game with no seated players', async () => {
+    const plan = await planFor({
+      initialValue: null,
+      latest: null,
+      seats: [],
+    });
+
+    expect(plan).toThrow(BadRequestError);
   });
 });
 

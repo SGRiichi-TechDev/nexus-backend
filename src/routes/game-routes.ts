@@ -9,7 +9,7 @@ router.patch('/:id', gameController.updateGame);
 router.post('/:id/players', gameController.addGamePlayer);
 router.delete('/:id/players', gameController.clearSeats);
 router.put('/:id/players/:playerId/penalty', gameController.setPlayerPenalty);
-router.post('/:id/hands', gameController.createFirstHand);
+router.post('/:id/hands', gameController.startHand);
 router.get('/:id/players', gameController.getPlayersByGameId);
 router.put('/:id/seats/:seat/final-score', gameController.setSeatFinalScore);
 router.post('/:id/positions/recompute', gameController.recomputeFinalPositions);

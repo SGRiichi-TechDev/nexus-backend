@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { sendWithSession } from '#controller/session-response.js';
 import type { UpdateGamePatch } from '#db/types.js';
 import { gameService } from '#services/game.service.js';
+import { handService } from '#services/hand.service.js';
 import { sessionService } from '#services/session.service.js';
 
 const gameController = {
@@ -13,10 +14,10 @@ const gameController = {
     );
   },
 
-  async createFirstHand(req: Request, res: Response) {
+  async startHand(req: Request, res: Response) {
     const gameId = Number(req.params.id);
-    const result = await gameService.createFirstHand(gameId);
-    await sendWithSession(req, res, 201, result, () =>
+    const { handId, created } = await handService.startHand(gameId);
+    await sendWithSession(req, res, created ? 201 : 200, { handId }, () =>
       sessionService.getByGameId(gameId),
     );
   },

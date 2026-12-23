@@ -166,27 +166,6 @@ export const gameRepository = withDbTiming('game', {
     return total;
   },
 
-  findFirstResultByGameId: async (
-    gameId: number,
-  ): Promise<typeof gameResult.$inferSelect | undefined> => {
-    const start = performance.now();
-    const results = await db
-      .select()
-      .from(gameResult)
-      .where(eq(gameResult.gameId, gameId))
-      .limit(1);
-    logger.debug(
-      {
-        query: 'findFirstResultByGameId',
-        gameId,
-        rowCount: results.length,
-        durationMs: Math.round(performance.now() - start),
-      },
-      'game.findFirstResultByGameId',
-    );
-    return results[0];
-  },
-
   findPlayersOrderedBySeat: async (gameId: number): Promise<PlayerInfo[]> => {
     const start = performance.now();
     const players = await db

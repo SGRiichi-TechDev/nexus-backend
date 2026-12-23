@@ -5,10 +5,12 @@ import type {
   HandDetailsDto,
   HandIdDto,
   HandMutationResponseDto,
+  HandRecord,
   HandWinCreateResponseDto,
   HasOutcomeDto,
   IndividualOutcome,
   MultipleRonStatusDto,
+  NextHandDto,
   PlayerInfo,
   RulesetInfoSelect,
   SaveHandResponseDto,
@@ -25,8 +27,12 @@ import { createLogger } from '#logger/logger.js';
 import { gameRepository } from '#repositories/game.repository.js';
 import {
   type HandPlayerFlag,
+  type HandStartState,
   handRepository,
+  type NewHand,
+  type StartHandResult,
 } from '#repositories/hand.repository.js';
+import { type FinishedHand, getNextHand } from '#services/next-hand.js';
 import { referenceService } from '#services/reference.service.js';
 import { computeScoreChanges } from '#services/score-calculation.service.js';
 
@@ -210,6 +216,87 @@ const assertHandExists = async (handId: number): Promise<void> => {
   }
 };
 
+/** The hand after a finished one, given that hand and its dealer's result. */
+const followingHand = (
+  hand: Pick<FinishedHand, 'wind' | 'roundNum' | 'honba' | 'handOutcome'>,
+  dealer: { outcome: IndividualOutcome | null; tenpai: boolean } | null,
+): NextHandDto =>
+  getNextHand({
+    wind: hand.wind,
+    roundNum: hand.roundNum,
+    honba: hand.honba,
+    handOutcome: hand.handOutcome,
+    dealerOutcome: dealer?.outcome ?? null,
+    dealerTenpai: dealer?.tenpai ?? false,
+  });
+
+/** Splits a stored hand into its public details and the hand that follows. */
+const withNextHand = ({
+  completed,
+  ...hand
+}: HandRecord): {
+  hand: Omit<HandDetailsDto, 'nextHand'>;
+  nextHand: NextHandDto | null;
+} => {
+  if (!completed) {
+    return { hand, nextHand: null };
+  }
+  const dealer = hand.individualResult.find((row) => row.dealer);
+  return { hand, nextHand: followingHand(hand, dealer ?? null) };
+};
+
+/**
+ * Decides what starting a hand means for a game: East 1 when it has no hands,
+ * the following hand when the latest one is finished, and nothing (null) while
+ * the latest one is unfinished.
+ */
+const planNewHand = ({
+  initialValue,
+  latest,
+  seats,
+}: HandStartState): NewHand | null => {
+  if (latest && !latest.completed) {
+    return null;
+  }
+  if (seats.length === 0) {
+    throw new BadRequestError('Game has no seated players', 'json');
+  }
+
+  if (!latest) {
+    return {
+      handNum: 1,
+      wind: 'E',
+      roundNum: 1,
+      honba: 0,
+      riichiPotStart: 0,
+      players: seats.map((seat) => ({
+        playerId: seat.playerId,
+        dealer: seat.startingSeat === 1,
+        startScore: initialValue ?? 250,
+      })),
+    };
+  }
+
+  const dealer = seats.find((seat) => seat.result?.dealer)?.result;
+  const next = followingHand(latest, dealer ?? null);
+  return {
+    ...next,
+    handNum: latest.handNum + 1,
+    riichiPotStart: latest.riichiPot,
+    players: seats.flatMap((seat) =>
+      seat.result
+        ? [
+            {
+              playerId: seat.playerId,
+              dealer: seat.startingSeat === next.roundNum,
+              startScore: seat.result.endScore,
+            },
+          ]
+        : [],
+    ),
+  };
+};
+
 /**
  * Flips one player's flag in a single round trip. The extra existence check
  * only runs on the error path, to tell an unknown hand from an unseated player.
@@ -242,6 +329,14 @@ const toggleFlag = async (
 };
 
 export const handService = {
+  /** Starts the game's next hand, or returns the unfinished one. */
+  startHand: async (gameId: number): Promise<StartHandResult> => {
+    requireFiniteInteger(gameId, 'gameId');
+    const result = await handRepository.startHand(gameId, planNewHand);
+    logger.debug({ gameId, ...result }, 'Started hand');
+    return result;
+  },
+
   createNextHand: async (
     previousHandId: number,
     input: CreateNextHandDto,
@@ -284,7 +379,8 @@ export const handService = {
       throw new NotFoundError('Hand not found', 'json');
     }
     logger.debug({ handId }, 'Resolved hand details');
-    return details;
+    const { hand, nextHand } = withNextHand(details);
+    return { ...hand, nextHand };
   },
 
   getPlayersInRiichi: async (handId: number): Promise<PlayerInfo[]> => {
@@ -592,22 +688,19 @@ export const handService = {
   /**
    * Saves a hand in one request: computes the score changes server-side,
    * applies them and confirms the hand in a single transaction, then returns
-   * the hand summary and the data needed to start the next hand.
+   * the hand summary and the hand that would follow it.
    */
   saveHand: async (handId: number): Promise<SaveHandResponseDto> => {
     const lookup = await referenceService.getScoreLookupCached();
     const saved = await handRepository.saveHand(handId, (input) =>
       computeScoreChanges(input, lookup),
     );
-    const [hand, lastForNext] = await Promise.all([
-      handRepository.findHandDetails(handId),
-      gameRepository.findLastHandForNextInsert(saved.gameId),
-    ]);
-    if (!hand) {
+    const details = await handRepository.findHandDetails(handId);
+    if (!details) {
       throw new NotFoundError('Hand not found', 'json');
     }
     logger.debug({ handId, gameId: saved.gameId }, 'Saved hand');
-    return { handId, hand, lastForNext: lastForNext ?? null };
+    return { handId, ...withNextHand(details) };
   },
 
   createHandWin: async (
