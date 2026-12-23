@@ -293,9 +293,10 @@ describe('write flow: hand mid-game mutations', () => {
       ],
     });
 
-    const nextHandRes = await client
-      .post(`/api/v1/hands/${handId}/next`)
-      .send({ wind: 'E', roundNum: 1, honba: 1 });
+    const confirmRes = await client.post(`/api/v1/hands/${handId}/confirm`);
+    expect(confirmRes.status).toBe(200);
+
+    const nextHandRes = await client.post(`/api/v1/games/${ctx.gameId}/hands`);
     expect(nextHandRes.status).toBe(201);
     const nextHandId = nextHandRes.body.handId as number;
 
@@ -427,9 +428,10 @@ describe('write flow: hand mid-game mutations', () => {
     const afterScore = await client.get(`/api/v1/hands/${handId}`);
     expect(afterScore.body.riichiDeposits).toBe(0);
 
-    const nextHandRes = await client
-      .post(`/api/v1/hands/${handId}/next`)
-      .send({ wind: 'E', roundNum: 1, honba: 0 });
+    const confirmRes = await client.post(`/api/v1/hands/${handId}/confirm`);
+    expect(confirmRes.status).toBe(200);
+
+    const nextHandRes = await client.post(`/api/v1/games/${ctx.gameId}/hands`);
     expect(nextHandRes.status).toBe(201);
     const nextHandId = nextHandRes.body.handId as number;
 

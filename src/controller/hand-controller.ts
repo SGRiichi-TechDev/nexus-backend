@@ -1,24 +1,9 @@
 import type { Request, Response } from 'express';
 import { sendWithSession } from '#controller/session-response.js';
-import type { Wind } from '#db/types.js';
 import { handService } from '#services/hand.service.js';
 import { sessionService } from '#services/session.service.js';
 
 const handController = {
-  async createNextHand(req: Request, res: Response) {
-    const previousHandId = Number(req.params.id);
-    const roundNum = Number(req.body?.roundNum);
-    const honba = Number(req.body?.honba);
-    const result = await handService.createNextHand(previousHandId, {
-      wind: String(req.body?.wind ?? '') as Wind,
-      roundNum,
-      honba,
-    });
-    await sendWithSession(req, res, 201, result, () =>
-      sessionService.getByHandId(result.handId),
-    );
-  },
-
   async getHandDetails(req: Request, res: Response) {
     const handId = Number(req.params.id);
     const result = await handService.getHandDetails(handId);

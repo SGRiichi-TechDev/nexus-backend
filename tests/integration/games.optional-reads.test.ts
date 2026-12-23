@@ -16,15 +16,6 @@ describe('optional singular game resources on an empty draft', () => {
     expect(res.body).toEqual({});
   });
 
-  it('returns 204 for last hand for next when none exist', async () => {
-    const res = await client.get(
-      `/api/v1/games/${FIXTURES.emptyGameId}/hands/last-for-next`,
-    );
-
-    expect(res.status).toBe(204);
-    expect(res.body).toEqual({});
-  });
-
   it('returns 204 for venue-mode when unset', async () => {
     const res = await client.get(
       `/api/v1/games/${FIXTURES.emptyGameId}/venue-mode`,

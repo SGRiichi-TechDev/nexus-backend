@@ -1,9 +1,7 @@
 import type {
   ApplyScoreChangesDto,
-  CreateNextHandDto,
   DrawPaymentItemDto,
   HandDetailsDto,
-  HandIdDto,
   HandMutationResponseDto,
   HandRecord,
   HandWinCreateResponseDto,
@@ -15,13 +13,8 @@ import type {
   RulesetInfoSelect,
   SaveHandResponseDto,
   ScoreCalcInputDto,
-  Wind,
 } from '#db/types.js';
-import {
-  handOutcomeEnum,
-  individualOutcomeEnum,
-  windEnum,
-} from '#drizzle/schema.js';
+import { handOutcomeEnum, individualOutcomeEnum } from '#drizzle/schema.js';
 import { BadRequestError, NotFoundError } from '#errors/app-error.js';
 import { createLogger } from '#logger/logger.js';
 import { gameRepository } from '#repositories/game.repository.js';
@@ -40,7 +33,6 @@ const logger = createLogger('hand.service');
 
 const MAX_SEATED_PLAYERS = 4;
 
-const VALID_WINDS = new Set<Wind>(windEnum.enumValues);
 const VALID_HAND_OUTCOMES = new Set(handOutcomeEnum.enumValues);
 const VALID_INDIVIDUAL_OUTCOMES = new Set(individualOutcomeEnum.enumValues);
 
@@ -334,42 +326,6 @@ export const handService = {
     requireFiniteInteger(gameId, 'gameId');
     const result = await handRepository.startHand(gameId, planNewHand);
     logger.debug({ gameId, ...result }, 'Started hand');
-    return result;
-  },
-
-  createNextHand: async (
-    previousHandId: number,
-    input: CreateNextHandDto,
-  ): Promise<HandIdDto> => {
-    const { wind, roundNum, honba } = input;
-    if (!VALID_WINDS.has(wind)) {
-      throw new BadRequestError('Invalid wind', 'json');
-    }
-    if (
-      !Number.isFinite(roundNum) ||
-      !Number.isInteger(roundNum) ||
-      !Number.isFinite(honba) ||
-      !Number.isInteger(honba)
-    ) {
-      throw new BadRequestError(
-        'roundNum and honba must be finite integers',
-        'json',
-      );
-    }
-    const exists = await handRepository.existsById(previousHandId);
-    if (!exists) {
-      throw new NotFoundError('Hand not found', 'json');
-    }
-    const result = await handRepository.insertNextHand(
-      previousHandId,
-      wind,
-      roundNum,
-      honba,
-    );
-    logger.debug(
-      { previousHandId, handId: result.handId, wind, roundNum, honba },
-      'Created next hand',
-    );
     return result;
   },
 

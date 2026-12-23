@@ -6,7 +6,6 @@ import { sessionService } from '#services/session.service.js';
 
 vi.mock('#services/hand.service.js', () => ({
   handService: {
-    createNextHand: vi.fn(),
     getHandDetails: vi.fn(),
     replaceRiichi: vi.fn(),
     toggleRiichi: vi.fn(),
@@ -45,28 +44,6 @@ const mockResponse = () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-});
-
-describe('createNextHand', () => {
-  it('returns 201 with handId', async () => {
-    mockedService.createNextHand.mockResolvedValue({ handId: 88 });
-
-    const req = {
-      params: { id: '12' },
-      body: { wind: 'E', roundNum: 1, honba: 1 },
-    } as unknown as Request;
-    const res = mockResponse();
-
-    await handController.createNextHand(req, res);
-
-    expect(mockedService.createNextHand).toHaveBeenCalledWith(12, {
-      wind: 'E',
-      roundNum: 1,
-      honba: 1,
-    });
-    expect(res.status).toHaveBeenCalledWith(201);
-    expect(res.json).toHaveBeenCalledWith({ handId: 88 });
-  });
 });
 
 describe('handController mid-game mutations', () => {

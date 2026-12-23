@@ -306,9 +306,7 @@ describe('write flow: hand delete and seat clear', () => {
     const confirm1 = await client.post(`/api/v1/hands/${hand1Id}/confirm`);
     expect(confirm1.status).toBe(200);
 
-    const nextRes = await client
-      .post(`/api/v1/hands/${hand1Id}/next`)
-      .send({ wind: 'E', roundNum: 1, honba: 1 });
+    const nextRes = await client.post(`/api/v1/games/${gameId}/hands`);
     expect(nextRes.status).toBe(201);
     const hand2Id = nextRes.body.handId as number;
 

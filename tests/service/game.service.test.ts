@@ -26,7 +26,6 @@ vi.mock('#repositories/game.repository.js', () => ({
     findPenaltiesByGameId: vi.fn(),
     countCompletedHands: vi.fn(),
     findLastCompletedHandId: vi.fn(),
-    findLastHandForNextInsert: vi.fn(),
     findTelegramIdsByGameId: vi.fn(),
     findVenueAndModeByGameId: vi.fn(),
     findVenueIdByGameId: vi.fn(),

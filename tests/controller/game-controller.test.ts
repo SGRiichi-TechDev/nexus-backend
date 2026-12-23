@@ -26,7 +26,6 @@ vi.mock('#services/game.service.js', () => ({
     getRuleset: vi.fn(),
     getFinalScore: vi.fn(),
     getLastCompletedHand: vi.fn(),
-    getLastHandForNext: vi.fn(),
     getVenueMode: vi.fn(),
   },
 }));
@@ -526,16 +525,6 @@ describe('optional singular game resources', () => {
     const res = mockResponse();
 
     await gameController.getLastCompletedHand(req, res);
-
-    expect(res.sendStatus).toHaveBeenCalledWith(204);
-  });
-
-  it('returns 204 for missing last hand for next', async () => {
-    mockedService.getLastHandForNext.mockResolvedValue(null);
-    const req = { params: { id: '1' } } as unknown as Request;
-    const res = mockResponse();
-
-    await gameController.getLastHandForNext(req, res);
 
     expect(res.sendStatus).toHaveBeenCalledWith(204);
   });
