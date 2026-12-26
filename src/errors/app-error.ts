@@ -26,6 +26,13 @@ export class NotFoundError extends AppError {
   }
 }
 
+export class ConflictError extends AppError {
+  constructor(message: string, format: ErrorFormat = 'json') {
+    super(message, 409, format);
+    this.name = 'ConflictError';
+  }
+}
+
 export class UnauthorizedError extends AppError {
   constructor(message: string, format: ErrorFormat = 'json') {
     super(message, 401, format);

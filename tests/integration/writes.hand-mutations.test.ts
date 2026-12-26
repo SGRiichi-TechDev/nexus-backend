@@ -350,6 +350,30 @@ describe('write flow: hand mid-game mutations', () => {
     ]);
   });
 
+  it('deal-in succeeds once and returns 409 for a player with an outcome', async () => {
+    const { handId, casualPlayerId, handPlayerBySeat } =
+      await bootstrapScratchHand();
+    const loserPlayerId = handPlayerBySeat.get(2)?.playerId as number;
+    const dealIn = (playerId: number) =>
+      client.post(`/api/v1/hands/${handId}/players/${playerId}/deal-in`);
+
+    await client
+      .patch(`/api/v1/hands/${handId}/players/${casualPlayerId}`)
+      .send({ outcome: 'Ron' });
+
+    const winner = await dealIn(casualPlayerId);
+    expect(winner.status).toBe(409);
+    expect(winner.body).toEqual({
+      error: 'Player already has an outcome for this hand',
+    });
+
+    const first = await dealIn(loserPlayerId);
+    expect(first.status).toBe(200);
+    expect(first.body).toEqual({ handId, playerId: loserPlayerId });
+
+    expect((await dealIn(loserPlayerId)).status).toBe(409);
+  });
+
   it('resetRiichi clears live deposits back to riichiPotStart', async () => {
     const ctx = await bootstrapScratchHand();
     const { handId, casualPlayerId } = ctx;
