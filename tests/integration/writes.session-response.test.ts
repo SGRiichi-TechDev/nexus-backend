@@ -62,6 +62,19 @@ describe('write endpoints with ?include=session', () => {
 
     // han/fu can also return the hand, in the same shape as GET /hands/:id.
     const handPath = `/api/v1/hands/${hand.body.handId}`;
+    for (const field of ['han', 'fu'] as const) {
+      const rejected = await client
+        .patch(`${handPath}/${field}`)
+        .query({ include: 'hand' })
+        .send({ [field]: 3 });
+      expect(rejected.status).toBe(400);
+      expect(rejected.body).toEqual({
+        error: `Set the hand winner before setting ${field}`,
+      });
+    }
+    const untouched = await client.get(handPath);
+    expect(untouched.body).toMatchObject({ han: null, fu: null });
+
     const winner = await client
       .patch(`${handPath}/players/${FIXTURES.players[0].playerId}`)
       .send({ outcome: 'Tsumo' });

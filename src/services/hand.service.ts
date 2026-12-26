@@ -509,9 +509,15 @@ export const handService = {
   ): Promise<HandMutationResponseDto> => {
     requireFiniteInteger(han, 'han');
     await assertHandExists(handId);
-    const result = await handRepository.upsertHan(handId, han);
+    const { saved } = await handRepository.upsertHan(handId, han);
+    if (!saved) {
+      throw new BadRequestError(
+        'Set the hand winner before setting han',
+        'json',
+      );
+    }
     logger.debug({ handId, han }, 'Upserted han');
-    return result;
+    return { handId };
   },
 
   setFu: async (
@@ -520,9 +526,15 @@ export const handService = {
   ): Promise<HandMutationResponseDto> => {
     requireFiniteInteger(fu, 'fu');
     await assertHandExists(handId);
-    const result = await handRepository.upsertFu(handId, fu);
+    const { saved } = await handRepository.upsertFu(handId, fu);
+    if (!saved) {
+      throw new BadRequestError(
+        'Set the hand winner before setting fu',
+        'json',
+      );
+    }
     logger.debug({ handId, fu }, 'Upserted fu');
-    return result;
+    return { handId };
   },
 
   replaceTenpai: async (

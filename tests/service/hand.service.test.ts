@@ -203,6 +203,33 @@ describe('handService mid-game mutations', () => {
     expect(mockedRepo.upsertFu).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['setHan', 'upsertHan'],
+    ['setFu', 'upsertFu'],
+  ] as const)('%s returns the handId once saved', async (method, repo) => {
+    mockedRepo.existsById.mockResolvedValue(true);
+    mockedRepo[repo].mockResolvedValue({ handId: 7, saved: true });
+
+    await expect(handService[method](7, 3)).resolves.toEqual({ handId: 7 });
+    expect(mockedRepo[repo]).toHaveBeenCalledWith(7, 3);
+  });
+
+  it.each([
+    ['setHan', 'upsertHan', 'han'],
+    ['setFu', 'upsertFu', 'fu'],
+  ] as const)(
+    '%s rejects a hand with no winner',
+    async (method, repo, label) => {
+      mockedRepo.existsById.mockResolvedValue(true);
+      mockedRepo[repo].mockResolvedValue({ handId: 7, saved: false });
+
+      await expect(handService[method](7, 3)).rejects.toMatchObject({
+        status: 400,
+        message: `Set the hand winner before setting ${label}`,
+      });
+    },
+  );
+
   it('setDealIn forwards playerId when player on hand', async () => {
     mockedRepo.existsById.mockResolvedValue(true);
     mockedRepo.existsPlayerOnHand.mockResolvedValue(true);
