@@ -736,24 +736,25 @@ describe('write flow: flag toggles', () => {
     const { handId, handPlayerBySeat } = await bootstrapScratchHand();
     const p3 = handPlayerBySeat.get(3)?.playerId as number;
 
+    const outcomeOfP3 = async () => {
+      const res = await client.get(`/api/v1/hands/${handId}/score-input`);
+      return res.body.handResults.find(
+        (r: { playerId: number }) => r.playerId === p3,
+      ).outcome;
+    };
+
     const on = await client
       .post(`/api/v1/hands/${handId}/chombo/toggle`)
       .send({ playerId: p3 });
     expect(on.status).toBe(200);
     expect(ids(on.body)).toEqual([p3]);
-    const outcomeOn = await client.get(
-      `/api/v1/hands/${handId}/players/${p3}/has-outcome`,
-    );
-    expect(outcomeOn.body.hasOutcome).toBe(true);
+    expect(await outcomeOfP3()).toBe('Chombo');
 
     const off = await client
       .post(`/api/v1/hands/${handId}/chombo/toggle`)
       .send({ playerId: p3 });
     expect(off.body).toEqual([]);
-    const outcomeOff = await client.get(
-      `/api/v1/hands/${handId}/players/${p3}/has-outcome`,
-    );
-    expect(outcomeOff.body.hasOutcome).toBe(false);
+    expect(await outcomeOfP3()).toBeNull();
 
     const listed = await client.get(
       `/api/v1/hands/${handId}/players-that-chombo`,

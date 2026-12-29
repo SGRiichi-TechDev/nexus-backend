@@ -10,7 +10,6 @@ vi.mock('#repositories/hand.repository.js', () => ({
     existsById: vi.fn(),
     findPlayersByFlag: vi.fn(),
     findHandDetails: vi.fn(),
-    hasPlayerOutcome: vi.fn(),
     findScoreCalcInput: vi.fn(),
     findMultipleRonStatus: vi.fn(),
     existsPlayerOnHand: vi.fn(),
@@ -98,15 +97,6 @@ describe('handService', () => {
     await expect(handService.getHandDetails(1)).rejects.toBeInstanceOf(
       NotFoundError,
     );
-  });
-
-  it('hasPlayerOutcome returns outcome flag', async () => {
-    mockedRepo.existsById.mockResolvedValue(true);
-    mockedRepo.hasPlayerOutcome.mockResolvedValue(true);
-
-    await expect(handService.hasPlayerOutcome(1, 2)).resolves.toEqual({
-      hasOutcome: true,
-    });
   });
 });
 

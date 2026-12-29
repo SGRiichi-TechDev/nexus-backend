@@ -62,10 +62,6 @@ export type ActiveParticipationDto = {
   gameId: number | null;
 };
 
-export type HasOutcomeDto = {
-  hasOutcome: boolean;
-};
-
 export type HandWinSummary = {
   handWinId: number;
   winnerPlayerId: number;
