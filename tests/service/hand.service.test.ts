@@ -233,13 +233,24 @@ describe('handService mid-game mutations', () => {
   it('setDealIn forwards playerId when player on hand', async () => {
     mockedRepo.existsById.mockResolvedValue(true);
     mockedRepo.existsPlayerOnHand.mockResolvedValue(true);
-    mockedRepo.setDealIn.mockResolvedValue({ handId: 7, playerId: 99 });
+    mockedRepo.setDealIn.mockResolvedValue({ saved: true });
 
     await expect(handService.setDealIn(7, 99)).resolves.toEqual({
       handId: 7,
       playerId: 99,
     });
     expect(mockedRepo.setDealIn).toHaveBeenCalledWith(7, 99);
+  });
+
+  it('setDealIn rejects a player who already has an outcome', async () => {
+    mockedRepo.existsById.mockResolvedValue(true);
+    mockedRepo.existsPlayerOnHand.mockResolvedValue(true);
+    mockedRepo.setDealIn.mockResolvedValue({ saved: false });
+
+    await expect(handService.setDealIn(7, 99)).rejects.toMatchObject({
+      status: 409,
+      message: 'Player already has an outcome for this hand',
+    });
   });
 });
 

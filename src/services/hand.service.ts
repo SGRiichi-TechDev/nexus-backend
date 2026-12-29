@@ -15,7 +15,11 @@ import type {
   ScoreCalcInputDto,
 } from '#db/types.js';
 import { handOutcomeEnum, individualOutcomeEnum } from '#drizzle/schema.js';
-import { BadRequestError, NotFoundError } from '#errors/app-error.js';
+import {
+  BadRequestError,
+  ConflictError,
+  NotFoundError,
+} from '#errors/app-error.js';
 import { createLogger } from '#logger/logger.js';
 import { gameRepository } from '#repositories/game.repository.js';
 import {
@@ -498,9 +502,12 @@ export const handService = {
     if (!onHand) {
       throw new NotFoundError('Hand player result not found', 'json');
     }
-    const result = await handRepository.setDealIn(handId, playerId);
+    const { saved } = await handRepository.setDealIn(handId, playerId);
+    if (!saved) {
+      throw new ConflictError('Player already has an outcome for this hand');
+    }
     logger.debug({ handId, playerId }, 'Set deal-in');
-    return result;
+    return { handId, playerId };
   },
 
   setHan: async (

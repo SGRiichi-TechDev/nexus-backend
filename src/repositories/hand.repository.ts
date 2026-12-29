@@ -6,6 +6,7 @@ import {
   getColumns,
   inArray,
   isNotNull,
+  isNull,
   notInArray,
   sql,
 } from 'drizzle-orm';
@@ -1116,12 +1117,17 @@ export const handRepository = withDbTiming('hand', {
     return { handId, playerId };
   },
 
+  /**
+   * Marks the player as the deal-in unless they already have an outcome. The
+   * check is part of the update, so concurrent requests cannot both pass it.
+   * `saved` is false when nothing was updated.
+   */
   setDealIn: async (
     handId: number,
     playerId: number,
-  ): Promise<HandMutationResponseDto> => {
+  ): Promise<{ saved: boolean }> => {
     const start = performance.now();
-    await db.transaction(async (tx) => {
+    const saved = await db.transaction(async (tx) => {
       const ronRow = await tx
         .select({
           dealer: handPlayerResult.dealer,
@@ -1137,7 +1143,7 @@ export const handRepository = withDbTiming('hand', {
         .limit(1);
 
       const ron = ronRow[0];
-      await tx
+      const updated = await tx
         .update(handPlayerResult)
         .set({
           outcome: 'Deal-in',
@@ -1148,19 +1154,25 @@ export const handRepository = withDbTiming('hand', {
           and(
             eq(handPlayerResult.handId, handId),
             eq(handPlayerResult.playerId, playerId),
+            isNull(handPlayerResult.outcome),
           ),
-        );
+        )
+        .returning({
+          handPlayerResultId: handPlayerResult.handPlayerResultId,
+        });
+      return updated.length > 0;
     });
     logger.debug(
       {
         query: 'setDealIn',
         handId,
         playerId,
+        saved,
         durationMs: Math.round(performance.now() - start),
       },
       'hand.setDealIn',
     );
-    return { handId, playerId };
+    return { saved };
   },
 
   upsertHan: async (
