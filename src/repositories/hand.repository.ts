@@ -5,7 +5,6 @@ import {
   eq,
   getColumns,
   inArray,
-  isNotNull,
   isNull,
   notInArray,
   sql,
@@ -742,35 +741,6 @@ export const handRepository = withDbTiming('hand', {
         ({ startingSeat: _seat, ...row }) => row,
       ),
     };
-  },
-
-  hasPlayerOutcome: async (
-    handId: number,
-    playerId: number,
-  ): Promise<boolean> => {
-    const start = performance.now();
-    const result = await db
-      .select({ outcome: handPlayerResult.outcome })
-      .from(handPlayerResult)
-      .where(
-        and(
-          eq(handPlayerResult.handId, handId),
-          eq(handPlayerResult.playerId, playerId),
-          isNotNull(handPlayerResult.outcome),
-        ),
-      )
-      .limit(1);
-    logger.debug(
-      {
-        query: 'hasPlayerOutcome',
-        handId,
-        playerId,
-        rowCount: result.length,
-        durationMs: Math.round(performance.now() - start),
-      },
-      'hand.hasPlayerOutcome',
-    );
-    return result.length > 0;
   },
 
   findScoreCalcInput: async (

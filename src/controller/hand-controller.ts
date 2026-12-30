@@ -31,13 +31,6 @@ const handController = {
     res.json(result);
   },
 
-  async hasPlayerOutcome(req: Request, res: Response) {
-    const handId = Number(req.params.id);
-    const playerId = Number(req.params.playerId);
-    const result = await handService.hasPlayerOutcome(handId, playerId);
-    res.json(result);
-  },
-
   async getScoreCalcInput(req: Request, res: Response) {
     const handId = Number(req.params.id);
     const result = await handService.getScoreCalcInput(handId);

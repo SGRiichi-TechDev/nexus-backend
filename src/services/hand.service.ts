@@ -5,7 +5,6 @@ import type {
   HandMutationResponseDto,
   HandRecord,
   HandWinCreateResponseDto,
-  HasOutcomeDto,
   IndividualOutcome,
   MultipleRonStatusDto,
   NextHandDto,
@@ -368,19 +367,6 @@ export const handService = {
       'Resolved players that chombo',
     );
     return players;
-  },
-
-  hasPlayerOutcome: async (
-    handId: number,
-    playerId: number,
-  ): Promise<HasOutcomeDto> => {
-    const exists = await handRepository.existsById(handId);
-    if (!exists) {
-      throw new NotFoundError('Hand not found', 'json');
-    }
-    const hasOutcome = await handRepository.hasPlayerOutcome(handId, playerId);
-    logger.debug({ handId, playerId, hasOutcome }, 'Resolved has outcome');
-    return { hasOutcome };
   },
 
   getScoreCalcInput: async (handId: number): Promise<ScoreCalcInputDto> => {
