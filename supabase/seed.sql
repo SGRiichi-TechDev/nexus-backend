@@ -42,33 +42,9 @@ INSERT INTO "public"."rule_details" ("rule_details_id", "effective_start", "effe
 
 
 --
--- Data for Name: uma_positional_lookup; Type: TABLE DATA; Schema: public; Owner: postgres
+-- uma_positional_lookup and ruleset_info: no data here. The migrations create those rows
+-- (20270101102526_ruleset_and_uma_from_pipeline and the later ruleset files).
 --
-
-INSERT INTO "public"."uma_positional_lookup" ("positional_uma_id", "uma_rank1", "uma_rank2", "uma_rank3", "uma_rank4", "purpose", "category", "status", "created_at") VALUES
-	(1, 15, 5, -5, -15, 'Training for equal-emphasis / raw accumulation play', 'Standard', true, '2026-07-12 07:20:58.231126+00'),
-	(2, 30, 10, -10, -30, 'Training for equal-emphasis / raw accumulation play', 'Standard', true, '2026-07-12 07:20:58.231126+00'),
-	(3, 45, 5, -15, -35, 'Training to get 1st place', 'Standard', true, '2026-07-12 07:20:58.231126+00'),
-	(4, 30, 15, 0, -45, 'Training to avoid last place as a relative average skill rank', 'Standard', true, '2026-07-12 07:20:58.231126+00'),
-	(5, 35, 5, -15, -25, 'Training or Selection for Online Event', 'Online Event', true, '2026-07-12 07:20:58.231126+00'),
-	(6, 20, 10, -10, -20, 'Certain Local Club Adoption', 'Local Club', true, '2026-07-12 07:20:58.231126+00'),
-	(7, 50, 20, 0, -70, 'Deprecated - Retain for reference', 'Oversee Local Event', false, '2026-07-12 07:20:58.231126+00'),
-	(8, 20, 10, 0, -10, 'Inject extra rating into the system due to rating losses from penalties & chonbo', 'Rating Injection', false, '2026-07-12 07:20:58.231126+00'),
-	(9, 35, 15, -5, -25, 'Inject extra rating into the system due to rating losses from penalties & chonbo', 'Rating Injection', false, '2026-07-12 07:20:58.231126+00'),
-	(10, 8, 2, -2, -8, 'House Rules', 'Private', false, '2026-07-12 07:20:58.231126+00'),
-	(11, 60, 20, -20, -60, 'House Rules', 'Private', false, '2026-07-12 07:20:58.231126+00'),
-	(12, 65, 15, -25, -55, 'House Rules', 'Private', false, '2026-07-12 07:20:58.231126+00'),
-	(13, 60, 30, 0, -90, 'House Rules', 'Private', false, '2026-07-12 07:20:58.231126+00'),
-	(14, 8, 3, -3, -8, 'House Rules', 'Private', false, '2026-07-12 07:20:58.231126+00'),
-	(15, 75, 25, -35, -65, 'House Rules', 'Private', false, '2026-07-12 07:20:58.231126+00'),
-	(16, 30, 15, -15, -30, 'House Rules', 'Private', false, '2026-07-12 07:20:58.231126+00');
-
---
--- Data for Name: ruleset_info; Type: TABLE DATA; Schema: public; Owner: postgres
---
-
-INSERT INTO "public"."ruleset_info" ("ruleset_id", "name", "description", "initial_value", "aka", "uma_p1", "uma_p2", "uma_p3", "uma_p4", "oka", "kiriage_mangan", "multiple_ron", "chombo_value", "chombo_option", "created_at", "more_details", "uma_cal", "effective_start", "effective_end", "positional_uma_id") VALUES
-	(2, 'WRC 2025 Aka-Nashi', NULL, 300, 'Aka-Nashi', 15, 5, -5, -15, 0, true, false, 40, 'Payment to all', '2026-06-02 14:40:25.781821', 1, 0, NULL, NULL, NULL);
 
 
 --
